@@ -2,7 +2,6 @@ package com.example.task_3.ui.sections
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import com.example.task_3.domain.AttendanceStats
 import com.example.task_3.domain.SportsRepository
 import com.example.task_3.domain.SportsSection
@@ -14,7 +13,6 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 
 data class SectionItemUiState(val section: SportsSection, val stats: AttendanceStats)
 
@@ -56,21 +54,19 @@ class SectionsViewModel @Inject constructor(
     }
 
     fun reload() {
-        viewModelScope.launch {
-            mutableUiState.update { it.copy(status = ScreenStatus.LOADING, error = null) }
-            loadScreen(
-                onError = { error ->
-                    mutableUiState.update { it.copy(status = ScreenStatus.ERROR, error = error) }
-                },
-            ) {
-                sections = repository.getSections()
-                mutableUiState.update {
-                    it.copy(
-                        status = ScreenStatus.READY,
-                        sections = visibleSections(it.query),
-                        isSourceEmpty = sections.isEmpty(),
-                    )
-                }
+        mutableUiState.update { it.copy(status = ScreenStatus.LOADING, error = null) }
+        loadScreen(
+            onError = { error ->
+                mutableUiState.update { it.copy(status = ScreenStatus.ERROR, error = error) }
+            },
+        ) {
+            sections = repository.getSections()
+            mutableUiState.update {
+                it.copy(
+                    status = ScreenStatus.READY,
+                    sections = visibleSections(it.query),
+                    isSourceEmpty = sections.isEmpty(),
+                )
             }
         }
     }

@@ -34,7 +34,7 @@ private val AppShapes = Shapes(
 fun SportsAnalyticsTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = AppColors,
-        typography = AppTypography,
+        typography = appTypography(),
         shapes = AppShapes,
         content = content,
     )

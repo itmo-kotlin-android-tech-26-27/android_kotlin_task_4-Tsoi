@@ -2,7 +2,6 @@ package com.example.task_3.ui.section
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import com.example.task_3.domain.AttendanceStats
 import com.example.task_3.domain.SportsGroup
 import com.example.task_3.domain.SportsRepository
@@ -16,7 +15,6 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 
 data class GroupItemUiState(val group: SportsGroup, val stats: AttendanceStats)
 
@@ -50,24 +48,22 @@ class SectionViewModel @Inject constructor(
     }
 
     fun reload() {
-        viewModelScope.launch {
-            mutableUiState.update { it.copy(status = ScreenStatus.LOADING, error = null) }
-            loadScreen(
-                onError = { error ->
-                    mutableUiState.update { it.copy(status = ScreenStatus.ERROR, error = error) }
-                },
-            ) {
-                val section = repository.getSection(sectionId)
-                mutableUiState.update {
-                    it.copy(
-                        status = if (section == null) ScreenStatus.NOT_FOUND else ScreenStatus.READY,
-                        section = section,
-                        stats = section?.let { value -> calculateAttendance(value.groups) },
-                        groups = section?.groups?.map { group ->
-                            GroupItemUiState(group, calculateAttendance(group))
-                        }.orEmpty(),
-                    )
-                }
+        mutableUiState.update { it.copy(status = ScreenStatus.LOADING, error = null) }
+        loadScreen(
+            onError = { error ->
+                mutableUiState.update { it.copy(status = ScreenStatus.ERROR, error = error) }
+            },
+        ) {
+            val section = repository.getSection(sectionId)
+            mutableUiState.update {
+                it.copy(
+                    status = if (section == null) ScreenStatus.NOT_FOUND else ScreenStatus.READY,
+                    section = section,
+                    stats = section?.let { value -> calculateAttendance(value.groups) },
+                    groups = section?.groups?.map { group ->
+                        GroupItemUiState(group, calculateAttendance(group))
+                    }.orEmpty(),
+                )
             }
         }
     }

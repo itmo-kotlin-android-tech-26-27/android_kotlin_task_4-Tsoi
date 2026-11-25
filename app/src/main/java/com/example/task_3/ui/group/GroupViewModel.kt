@@ -2,7 +2,6 @@ package com.example.task_3.ui.group
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import com.example.task_3.domain.AttendanceStats
 import com.example.task_3.domain.SportsGroup
 import com.example.task_3.domain.SportsRepository
@@ -16,7 +15,6 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 
 data class GroupUiState(
     val status: ScreenStatus = ScreenStatus.LOADING,
@@ -41,22 +39,20 @@ class GroupViewModel @Inject constructor(
     }
 
     fun reload() {
-        viewModelScope.launch {
-            mutableUiState.update { it.copy(status = ScreenStatus.LOADING, error = null) }
-            loadScreen(
-                onError = { error ->
-                    mutableUiState.update { it.copy(status = ScreenStatus.ERROR, error = error) }
-                },
-            ) {
-                val section = repository.getSection(sectionId)
-                val group = section?.groups?.firstOrNull { it.id == groupId }
-                mutableUiState.value = GroupUiState(
-                    status = if (group == null) ScreenStatus.NOT_FOUND else ScreenStatus.READY,
-                    section = section,
-                    group = group,
-                    stats = group?.let(::calculateAttendance),
-                )
-            }
+        mutableUiState.update { it.copy(status = ScreenStatus.LOADING, error = null) }
+        loadScreen(
+            onError = { error ->
+                mutableUiState.update { it.copy(status = ScreenStatus.ERROR, error = error) }
+            },
+        ) {
+            val section = repository.getSection(sectionId)
+            val group = section?.groups?.firstOrNull { it.id == groupId }
+            mutableUiState.value = GroupUiState(
+                status = if (group == null) ScreenStatus.NOT_FOUND else ScreenStatus.READY,
+                section = section,
+                group = group,
+                stats = group?.let(::calculateAttendance),
+            )
         }
     }
 }

@@ -5,6 +5,11 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+val demoDataSet = providers.gradleProperty("demoDataSet").getOrElse("full")
+require(demoDataSet in setOf("full", "empty_sections", "empty_groups")) {
+    "demoDataSet must be full, empty_sections or empty_groups"
+}
+
 android {
     namespace = "com.example.task_3"
     compileSdk {
@@ -19,8 +24,8 @@ android {
         versionName = "1.0"
         buildConfigField(
             "String",
-            "DEMO_DATA_FILE",
-            "\"${providers.gradleProperty("demoDataFile").getOrElse("sports_sections.json")}\"",
+            "DEMO_DATA_SET",
+            "\"$demoDataSet\"",
         )
     }
 
