@@ -1,21 +1,44 @@
 package com.example.task_3.domain
 
+import java.time.LocalDate
+
+data class SportsStudent(
+    val id: String,
+    val name: String,
+    val joinedOn: LocalDate,
+    val leftOn: LocalDate?,
+) {
+    val isActive: Boolean
+        get() = leftOn == null
+
+    fun enrolledOn(date: LocalDate): Boolean =
+        !date.isBefore(joinedOn) && (leftOn?.let { date.isBefore(it) } ?: true)
+}
+
+data class AttendanceEntry(val studentId: String, val studentName: String, val present: Boolean)
+
+data class TrainingSession(val id: String, val date: LocalDate, val entries: List<AttendanceEntry>)
+
 data class SportsGroup(
     val id: String,
     val name: String,
-    val athleteCount: Int,
-    val trainingCount: Int,
-    val attendedVisits: Int,
+    val coachId: Long,
+    val coachName: String,
+    val students: List<SportsStudent>,
+    val trainings: List<TrainingSession>,
 ) {
-    init {
-        require(id.isNotBlank()) { "Group id must not be blank" }
-        require(name.isNotBlank()) { "Group name must not be blank" }
-        require(athleteCount >= 0) { "Athlete count must not be negative" }
-        require(trainingCount >= 0) { "Training count must not be negative" }
-        val possibleVisits = athleteCount.toLong() * trainingCount
-        require(possibleVisits <= Int.MAX_VALUE) { "Possible visit count is too large" }
-        require(attendedVisits.toLong() in 0..possibleVisits) {
-            "Attended visits must be between zero and possible visits"
-        }
-    }
+    val activeStudents: List<SportsStudent>
+        get() = students.filter { it.isActive }
+
+    val athleteCount: Int
+        get() = activeStudents.size
+
+    val trainingCount: Int
+        get() = trainings.size
+
+    val attendedVisits: Int
+        get() = trainings.sumOf { session -> session.entries.count { it.present } }
+
+    val possibleVisits: Int
+        get() = trainings.sumOf { it.entries.size }
 }

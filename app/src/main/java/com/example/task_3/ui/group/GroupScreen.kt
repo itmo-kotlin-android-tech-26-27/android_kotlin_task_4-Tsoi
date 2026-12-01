@@ -1,103 +1,187 @@
 package com.example.task_3.ui.group
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.example.task_3.R
-import com.example.task_3.ui.ScreenStatus
+import com.example.task_3.domain.SportsGroup
+import com.example.task_3.domain.calculateAttendance
+import com.example.task_3.ui.ActionState
 import com.example.task_3.ui.components.AppButton
 import com.example.task_3.ui.components.AppHeader
 import com.example.task_3.ui.components.AttendanceCard
+import com.example.task_3.ui.components.DeleteConfirmation
 import com.example.task_3.ui.components.MetricTile
-import com.example.task_3.ui.components.StateContent
+import com.example.task_3.ui.components.NameEditor
 import com.example.task_3.ui.theme.AppDimens
+import java.time.LocalDate
 
 @Composable
 fun GroupScreen(
-    state: GroupUiState,
+    group: SportsGroup,
+    sectionName: String,
+    canEdit: Boolean,
+    action: ActionState,
     onBack: () -> Unit,
     onHome: () -> Unit,
-    onRetry: () -> Unit,
+    onAddStudent: (String) -> Unit,
+    onRemoveStudent: (String) -> Unit,
+    onDeleteGroup: () -> Unit,
+    onSaveAttendance: (LocalDate, Set<String>) -> Unit,
+    onDeleteTraining: (String) -> Unit,
 ) {
-    Scaffold(
-        topBar = {
-            AppHeader(
-                title = stringResource(R.string.group_screen_title),
-                subtitle = state.section?.name,
-                onBack = onBack,
-            )
-        },
-        bottomBar = {
-            if (state.status == ScreenStatus.READY) {
-                Surface(color = MaterialTheme.colorScheme.background) {
-                    Box(
-                        Modifier.navigationBarsPadding().padding(
-                            horizontal = AppDimens.screenPadding,
-                            vertical = AppDimens.spaceMedium,
-                        ),
-                    ) {
-                        AppButton(stringResource(R.string.home), onHome)
-                    }
+    var adding by rememberSaveable { mutableStateOf(false) }
+    var deleting by rememberSaveable { mutableStateOf(false) }
+    var removingStudent by rememberSaveable { mutableStateOf<String?>(null) }
+    var removingTraining by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedDay by rememberSaveable { mutableLongStateOf(LocalDate.now().toEpochDay()) }
+    val selectedDate = LocalDate.ofEpochDay(selectedDay)
+    Scaffold(topBar = { AppHeader(group.name, sectionName, onBack = onBack) }) { padding ->
+        LazyColumn(
+            Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(AppDimens.screenPadding),
+            verticalArrangement = Arrangement.spacedBy(AppDimens.spaceNormal),
+        ) {
+            item { Text(stringResource(R.string.coach_format, group.coachName)) }
+            item {
+                AttendanceCard(
+                    stringResource(R.string.group_attendance),
+                    calculateAttendance(group),
+                )
+            }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(AppDimens.spaceMedium)) {
+                    MetricTile(
+                        group.athleteCount,
+                        stringResource(R.string.athletes_label),
+                        Modifier.weight(1f),
+                    )
+                    MetricTile(
+                        group.trainingCount,
+                        stringResource(R.string.trainings_label),
+                        Modifier.weight(1f),
+                    )
                 }
             }
-        },
-    ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
-            StateContent(state.status, R.string.group_not_found, onRetry, onHome) {
-                val group = state.group ?: return@StateContent
-                val stats = state.stats ?: return@StateContent
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(AppDimens.screenPadding),
-                    verticalArrangement = Arrangement.spacedBy(AppDimens.spaceNormal),
-                ) {
-                    item(key = "name") {
-                        Text(group.name, style = MaterialTheme.typography.headlineLarge)
-                    }
-                    item(key = "period") {
-                        Text(
-                            stringResource(R.string.period_label),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    item(key = "attendance") {
-                        AttendanceCard(stringResource(R.string.group_attendance), stats)
-                    }
-                    item(key = "metrics") {
-                        Row(horizontalArrangement = Arrangement.spacedBy(AppDimens.spaceMedium)) {
-                            MetricTile(stats.athleteCount, stringResource(R.string.athletes_label), Modifier.weight(1f))
-                            MetricTile(group.trainingCount, stringResource(R.string.trainings_label), Modifier.weight(1f))
+            item {
+                Text(
+                    stringResource(R.string.attendance_explanation),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            item {
+                Text(
+                    stringResource(R.string.students_title),
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            }
+            if (canEdit) item { AppButton(stringResource(R.string.add_student), { adding = true }) }
+            items(group.activeStudents, key = { it.id }) { student ->
+                Row {
+                    Text(student.name, Modifier.weight(1f).padding(vertical = AppDimens.spaceSmall))
+                    if (canEdit)
+                        TextButton(
+                            onClick = { removingStudent = student.id },
+                            enabled = !action.busy,
+                        ) {
+                            Text(stringResource(R.string.remove_student))
                         }
-                    }
-                    item(key = "formula") {
-                        Text(
-                            stringResource(R.string.attendance_formula),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    item(key = "explanation") {
-                        Text(
-                            stringResource(R.string.attendance_explanation),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
                 }
             }
+            if (group.activeStudents.isEmpty())
+                item { Text(stringResource(R.string.students_empty)) }
+            item {
+                AttendanceEditor(
+                    group,
+                    selectedDate,
+                    canEdit,
+                    action,
+                    { selectedDay = it.toEpochDay() },
+                    { onSaveAttendance(selectedDate, it) },
+                    { removingTraining = it },
+                )
+            }
+            item {
+                Text(
+                    stringResource(R.string.history_title),
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            }
+            items(group.trainings, key = { it.id }) { training ->
+                OutlinedButton(
+                    onClick = { selectedDay = training.date.toEpochDay() },
+                    enabled = !action.busy,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        stringResource(
+                            R.string.training_history_format,
+                            training.date.displayDate(),
+                            training.entries.count { it.present },
+                            training.entries.size,
+                        )
+                    )
+                }
+            }
+            if (group.trainings.isEmpty()) item { Text(stringResource(R.string.no_trainings)) }
+            if (canEdit)
+                item {
+                    TextButton(onClick = { deleting = true }, enabled = !action.busy) {
+                        Text(stringResource(R.string.delete_group))
+                    }
+                }
+            item { AppButton(stringResource(R.string.home), onHome) }
         }
+    }
+    if (adding)
+        NameEditor(
+            stringResource(R.string.add_student),
+            action,
+            { adding = false },
+            { name, _ -> onAddStudent(name) },
+        )
+    if (deleting)
+        DeleteConfirmation(
+            stringResource(R.string.delete_group),
+            stringResource(R.string.delete_group_warning),
+            action,
+            { deleting = false },
+            onDeleteGroup,
+        )
+    removingStudent?.let { id ->
+        DeleteConfirmation(
+            stringResource(R.string.remove_student),
+            stringResource(R.string.remove_student_warning),
+            action,
+            { removingStudent = null },
+            { onRemoveStudent(id) },
+        )
+    }
+    removingTraining?.let { id ->
+        DeleteConfirmation(
+            stringResource(R.string.delete_training),
+            stringResource(R.string.delete_training_warning),
+            action,
+            { removingTraining = null },
+            { onDeleteTraining(id) },
+        )
     }
 }

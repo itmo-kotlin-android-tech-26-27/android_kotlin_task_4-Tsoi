@@ -1,74 +1,148 @@
 package com.example.task_3.ui.navigation
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.task_3.R
+import com.example.task_3.ui.SportsViewModel
+import com.example.task_3.ui.components.StateContent
+import com.example.task_3.ui.components.StateMessage
 import com.example.task_3.ui.group.GroupScreen
-import com.example.task_3.ui.group.GroupViewModel
 import com.example.task_3.ui.section.SectionScreen
-import com.example.task_3.ui.section.SectionViewModel
 import com.example.task_3.ui.sections.SectionsScreen
-import com.example.task_3.ui.sections.SectionsViewModel
+import com.example.task_3.ui.users.CoachesScreen
+import com.example.task_3.ui.users.UserPicker
 
 @Composable
-fun SportsAnalyticsApp(navController: NavHostController = rememberNavController()) {
-    val onHome: () -> Unit = { navController.popBackStack(Routes.SECTIONS, inclusive = false) }
-    NavHost(navController, startDestination = Routes.SECTIONS) {
-        composable(Routes.SECTIONS) {
-            val viewModel: SectionsViewModel = hiltViewModel()
-            val state by viewModel.uiState.collectAsStateWithLifecycle()
-            SectionsScreen(
-                state,
-                onQueryChange = viewModel::updateQuery,
-                onSectionClick = { id ->
-                    viewModel.selectSection(id)
-                    navController.navigate(Routes.section(id)) { launchSingleTop = true }
-                },
-                onRetry = viewModel::reload,
-            )
-        }
-        composable(
-            route = Routes.SECTION,
-            arguments = listOf(navArgument(Routes.SECTION_ID) { type = NavType.StringType }),
-        ) {
-            val viewModel: SectionViewModel = hiltViewModel()
-            val state by viewModel.uiState.collectAsStateWithLifecycle()
-            SectionScreen(
-                state,
-                onGroupClick = { groupId ->
-                    val section = state.section
-                    if (section != null) {
-                        viewModel.selectGroup(groupId)
-                        navController.navigate(Routes.group(section.id, groupId)) { launchSingleTop = true }
-                    }
-                },
-                onBack = { navController.popBackStack() },
-                onHome = onHome,
-                onRetry = viewModel::reload,
-            )
-        }
-        composable(
-            route = Routes.GROUP,
-            arguments = listOf(
-                navArgument(Routes.SECTION_ID) { type = NavType.StringType },
-                navArgument(Routes.GROUP_ID) { type = NavType.StringType },
-            ),
-        ) {
-            val viewModel: GroupViewModel = hiltViewModel()
-            val state by viewModel.uiState.collectAsStateWithLifecycle()
-            GroupScreen(
-                state,
-                onBack = { navController.popBackStack() },
-                onHome = onHome,
-                onRetry = viewModel::reload,
-            )
+fun SportsAnalyticsApp(viewModel: SportsViewModel = hiltViewModel()) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val action by viewModel.action.collectAsStateWithLifecycle()
+    val errorMessage = action.error?.let { stringResource(it) }
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(errorMessage, action.revision) {
+        errorMessage?.let {
+            snackbar.showSnackbar(it)
+            viewModel.dismissError()
         }
     }
+    Box(Modifier.fillMaxSize()) {
+        StateContent(state.status, R.string.section_not_found, viewModel::reload) {
+            val user = state.user
+            if (user == null) UserPicker(state.users, action, viewModel::selectUser)
+            else
+                key(user.id) {
+                    val navController = rememberNavController()
+                    val onBack: () -> Unit = { navController.popBackStack() }
+                    val onHome: () -> Unit = { navController.popBackStack(Routes.SECTIONS, false) }
+                    NavHost(navController, startDestination = Routes.SECTIONS) {
+                        composable(Routes.SECTIONS) {
+                            SectionsScreen(
+                                state,
+                                action,
+                                viewModel::updateQuery,
+                                {
+                                    navController.navigate(Routes.section(it)) {
+                                        launchSingleTop = true
+                                    }
+                                },
+                                viewModel::addSection,
+                                { navController.navigate(Routes.COACHES) },
+                                { viewModel.selectUser(null) },
+                            )
+                        }
+                        composable(Routes.COACHES) {
+                            if (user.isAdmin)
+                                CoachesScreen(state.users, action, onBack, viewModel::addCoach)
+                        }
+                        composable(
+                            Routes.SECTION,
+                            arguments =
+                                listOf(navArgument(Routes.SECTION_ID) { type = NavType.StringType }),
+                        ) { entry ->
+                            val section =
+                                state.sections.firstOrNull {
+                                    it.id == entry.arguments?.getString(Routes.SECTION_ID)
+                                }
+                            if (section == null) MissingRecord(onHome)
+                            else
+                                SectionScreen(
+                                    section,
+                                    user,
+                                    action,
+                                    {
+                                        navController.navigate(Routes.group(section.id, it)) {
+                                            launchSingleTop = true
+                                        }
+                                    },
+                                    onBack,
+                                    { viewModel.addGroup(section.id, it) },
+                                    { viewModel.deleteSection(section.id) },
+                                )
+                        }
+                        composable(
+                            Routes.GROUP,
+                            arguments =
+                                listOf(
+                                    navArgument(Routes.SECTION_ID) { type = NavType.StringType },
+                                    navArgument(Routes.GROUP_ID) { type = NavType.StringType },
+                                ),
+                        ) { entry ->
+                            val section =
+                                state.sections.firstOrNull {
+                                    it.id == entry.arguments?.getString(Routes.SECTION_ID)
+                                }
+                            val group =
+                                section?.groups?.firstOrNull {
+                                    it.id == entry.arguments?.getString(Routes.GROUP_ID)
+                                }
+                            if (section == null || group == null) MissingRecord(onHome)
+                            else
+                                GroupScreen(
+                                    group,
+                                    section.name,
+                                    !user.isAdmin && group.coachId == user.id,
+                                    action,
+                                    onBack,
+                                    onHome,
+                                    { viewModel.addStudent(group.id, it) },
+                                    viewModel::removeStudent,
+                                    { viewModel.deleteGroup(group.id) },
+                                    { date, present ->
+                                        viewModel.saveAttendance(group.id, date, present)
+                                    },
+                                    viewModel::deleteTraining,
+                                )
+                        }
+                    }
+                }
+        }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+    }
+}
+
+@Composable
+private fun MissingRecord(onHome: () -> Unit) {
+    StateMessage(
+        stringResource(R.string.not_found_title),
+        stringResource(R.string.not_found_message),
+        stringResource(R.string.to_sections),
+        onHome,
+    )
 }

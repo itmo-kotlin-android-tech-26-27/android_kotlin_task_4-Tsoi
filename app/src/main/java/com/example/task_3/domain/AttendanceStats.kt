@@ -16,25 +16,28 @@ data class AttendanceStats(
 fun calculateAttendance(groups: List<SportsGroup>): AttendanceStats {
     val athleteCount = groups.sumOf { it.athleteCount.toLong() }.toVisitCount()
     val attendedVisits = groups.sumOf { it.attendedVisits.toLong() }.toVisitCount()
-    val possibleVisits = groups.sumOf {
-        it.athleteCount.toLong() * it.trainingCount
-    }.toVisitCount()
+    val possibleVisits =
+        groups
+            .sumOf {
+                it.possibleVisits.toLong()
+            }
+            .toVisitCount()
 
     return AttendanceStats(
         athleteCount = athleteCount,
         groupCount = groups.size,
         attendedVisits = attendedVisits,
         possibleVisits = possibleVisits,
-        percent = if (possibleVisits == 0) {
-            null
-        } else {
-            (attendedVisits.toDouble() / possibleVisits * PERCENT_SCALE).roundToInt()
-        },
+        percent =
+            if (possibleVisits == 0) {
+                null
+            } else {
+                (attendedVisits.toDouble() / possibleVisits * PERCENT_SCALE).roundToInt()
+            },
     )
 }
 
-fun calculateAttendance(group: SportsGroup): AttendanceStats =
-    calculateAttendance(listOf(group))
+fun calculateAttendance(group: SportsGroup): AttendanceStats = calculateAttendance(listOf(group))
 
 private fun Long.toVisitCount(): Int {
     require(this <= Int.MAX_VALUE) { "Combined count is too large" }
