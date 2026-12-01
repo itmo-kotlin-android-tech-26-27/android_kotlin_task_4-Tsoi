@@ -5,6 +5,7 @@ data class SportsSection(
     val name: String,
     val location: String,
     val groups: List<SportsGroup>,
+    val coaches: List<SportsUser> = emptyList(),
 ) {
     init {
         require(id.isNotBlank()) { "Section id must not be blank" }

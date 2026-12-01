@@ -1,6 +1,7 @@
 package com.example.task_3.data.local
 
 import androidx.room.Embedded
+import androidx.room.Junction
 import androidx.room.Relation
 
 data class TrainingWithAttendance(
@@ -21,4 +22,15 @@ data class SectionWithGroups(
     @Embedded val section: SectionEntity,
     @Relation(parentColumn = "id", entityColumn = "sectionId", entity = GroupEntity::class)
     val groups: List<GroupWithDetails>,
+    @Relation(
+        parentColumn = "id",
+        entityColumn = "id",
+        associateBy =
+            Junction(
+                value = SectionCoachEntity::class,
+                parentColumn = "sectionId",
+                entityColumn = "coachId",
+            ),
+    )
+    val coaches: List<UserEntity>,
 )

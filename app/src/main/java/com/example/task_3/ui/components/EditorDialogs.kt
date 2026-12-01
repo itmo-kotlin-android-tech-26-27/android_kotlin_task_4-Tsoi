@@ -20,7 +20,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.example.task_3.R
+import com.example.task_3.domain.MAX_LOGIN_LENGTH
 import com.example.task_3.domain.MAX_NAME_LENGTH
+import com.example.task_3.domain.MAX_PASSWORD_LENGTH
+import com.example.task_3.domain.MIN_LOGIN_LENGTH
+import com.example.task_3.domain.MIN_PASSWORD_LENGTH
 import com.example.task_3.ui.ActionState
 import com.example.task_3.ui.theme.AppDimens
 
@@ -117,5 +121,15 @@ fun DeleteConfirmation(
 
 @Composable
 fun ActionError(action: ActionState) {
-    action.error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
+    actionErrorMessage(action.error)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 }
+
+@Composable
+internal fun actionErrorMessage(messageId: Int?): String? =
+    when (messageId) {
+        null -> null
+        R.string.invalid_login -> stringResource(messageId, MIN_LOGIN_LENGTH, MAX_LOGIN_LENGTH)
+        R.string.invalid_password ->
+            stringResource(messageId, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH)
+        else -> stringResource(messageId)
+    }

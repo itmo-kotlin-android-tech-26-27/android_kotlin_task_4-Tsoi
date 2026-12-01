@@ -21,6 +21,29 @@ interface SportsDao {
 
     @Query("SELECT * FROM users WHERE id = :id") suspend fun user(id: Long): UserEntity?
 
+    @Query("SELECT * FROM users WHERE login = :login")
+    suspend fun userByLogin(login: String): UserEntity?
+
+    @Query("SELECT * FROM users WHERE passwordHash = ''")
+    suspend fun usersWithoutPassword(): List<UserEntity>
+
+    @Update suspend fun updateUser(user: UserEntity)
+
+    @Insert suspend fun insertSectionCoach(assignment: SectionCoachEntity)
+
+    @Query(
+        "SELECT COUNT(*) FROM section_coaches WHERE sectionId = :sectionId AND coachId = :coachId"
+    )
+    suspend fun assignmentCount(sectionId: String, coachId: Long): Int
+
+    @Query("SELECT COUNT(*) FROM sports_groups WHERE sectionId = :sectionId AND coachId = :coachId")
+    suspend fun coachGroupCount(sectionId: String, coachId: Long): Int
+
+    @Query("DELETE FROM section_coaches WHERE sectionId = :sectionId AND coachId = :coachId")
+    suspend fun deleteSectionCoach(sectionId: String, coachId: Long)
+
+    @Update suspend fun updateGroup(group: GroupEntity)
+
     @Query("SELECT * FROM sports_groups WHERE id = :id") suspend fun group(id: String): GroupEntity?
 
     @Query("SELECT * FROM sections WHERE id = :id") suspend fun section(id: String): SectionEntity?

@@ -3,13 +3,13 @@ package com.example.task_3.ui.sections
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -53,14 +53,13 @@ fun SectionsScreen(
         topBar = {
             Column {
                 AppHeader(stringResource(R.string.sections_title), user.name, showBrand = true)
-                Row(Modifier.padding(horizontal = AppDimens.screenPadding)) {
-                    TextButton(onClick = onSwitchUser, enabled = !action.busy) {
-                        Text(stringResource(R.string.switch_user))
-                    }
-                    if (user.isAdmin)
-                        TextButton(onClick = onCoaches, enabled = !action.busy) {
-                            Text(stringResource(R.string.coaches_title))
-                        }
+                OutlinedButton(
+                    onClick = onSwitchUser,
+                    enabled = !action.busy,
+                    modifier =
+                        Modifier.fillMaxWidth().padding(horizontal = AppDimens.screenPadding),
+                ) {
+                    Text(stringResource(R.string.switch_user))
                 }
             }
         }
@@ -83,6 +82,15 @@ fun SectionsScreen(
                     )
                 }
                 item { AppButton(stringResource(R.string.add_section), { adding = true }) }
+                item {
+                    OutlinedButton(
+                        onClick = onCoaches,
+                        enabled = !action.busy,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.manage_coaches))
+                    }
+                }
             }
             item {
                 OutlinedTextField(

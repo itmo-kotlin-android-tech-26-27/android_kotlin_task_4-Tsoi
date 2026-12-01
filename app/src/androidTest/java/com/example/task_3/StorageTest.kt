@@ -5,13 +5,16 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.example.task_3.data.PasswordHasher
 import com.example.task_3.data.RoomSportsRepository
 import com.example.task_3.data.UserPreferences
+import com.example.task_3.data.local.MIGRATION_1_2
 import com.example.task_3.data.local.SportsDatabase
 import com.example.task_3.domain.Rule
 import com.example.task_3.domain.RuleViolation
 import com.example.task_3.domain.SportsGroup
 import com.example.task_3.domain.SportsUser
+import com.example.task_3.domain.UserRole
 import java.io.File
 import java.time.LocalDate
 import java.util.UUID
@@ -82,9 +85,16 @@ class StorageTest {
         expectRule(Rule.ACCESS_DENIED) {
             repository.addStudent(coach.id, foreignGroup.id, "Чужой ученик")
         }
-        expectRule(Rule.ACCESS_DENIED) {
-            repository.addStudent(admin.id, foreignGroup.id, "Ученик")
-        }
+        repository.addStudent(admin.id, foreignGroup.id, "Ученик администратора")
+        assertTrue(
+            repository
+                .observeSections(admin.id)
+                .first()
+                .flatMap { it.groups }
+                .first { it.id == foreignGroup.id }
+                .students
+                .any { it.name == "Ученик администратора" }
+        )
         assertTrue(
             repository
                 .observeSections(coach.id)
@@ -171,9 +181,104 @@ class StorageTest {
         }
     }
 
+    @Test
+    fun loginChecksPasswordAndRoleAndStoresOnlyHashes() = runBlocking {
+        assertEquals(admin.id, repository.authenticate(" ADMIN ", "Admin123!", UserRole.ADMIN).id)
+        expectRule(Rule.BAD_CREDENTIALS) {
+            repository.authenticate("admin", "wrong-password", UserRole.ADMIN)
+        }
+        expectRule(Rule.BAD_CREDENTIALS) {
+            repository.authenticate("admin", "Admin123!", UserRole.COACH)
+        }
+        repository.addCoach(admin.id, "Новый тренер", "new.coach", "Sample123!")
+        val created = repository.authenticate("NEW.COACH", "Sample123!", UserRole.COACH)
+        val stored = database.sportsDao().user(created.id)
+        assertTrue(
+            stored != null &&
+                stored.passwordHash != "Sample123!" &&
+                stored.passwordSalt.isNotEmpty()
+        )
+        expectRule(Rule.LOGIN_TAKEN) {
+            repository.addCoach(admin.id, "Повтор", "New.Coach", "Sample123!")
+        }
+    }
+
+    @Test
+    fun coachOnlyCreatesOwnGroupsInAssignedSections() = runBlocking {
+        repository.addSection(admin.id, "Без назначения", "Площадка")
+        val section =
+            repository.observeSections(admin.id).first().first { it.name == "Без назначения" }
+        assertTrue(repository.observeSections(coach.id).first().none { it.id == section.id })
+        expectRule(Rule.COACH_NOT_ASSIGNED) { repository.addGroup(coach.id, section.id, "Группа") }
+        expectRule(Rule.ACCESS_DENIED) {
+            repository.setSectionCoach(coach.id, section.id, coach.id, true)
+        }
+        repository.setSectionCoach(admin.id, section.id, coach.id, true)
+        repository.addGroup(coach.id, section.id, "Своя группа")
+        val otherCoach =
+            repository.observeUsers().first().first { !it.isAdmin && it.id != coach.id }
+        expectRule(Rule.ACCESS_DENIED) {
+            repository.addGroup(coach.id, section.id, "Чужая группа", otherCoach.id)
+        }
+        repository.addGroup(admin.id, section.id, "Группа администратора", coach.id)
+        assertEquals(
+            2,
+            repository.observeSections(coach.id).first().first { it.id == section.id }.groups.size,
+        )
+    }
+
+    @Test
+    fun adminReassignsGroupWithoutLosingItsJournal() = runBlocking {
+        val section =
+            repository.observeSections(admin.id).first().first {
+                it.groups.any { group -> group.coachId == coach.id }
+            }
+        val group = section.groups.first { it.coachId == coach.id }
+        val otherCoach =
+            repository.observeUsers().first().first { !it.isAdmin && it.id != coach.id }
+        expectRule(Rule.ASSIGNMENT_IN_USE) {
+            repository.setSectionCoach(admin.id, section.id, coach.id, false)
+        }
+        repository.setSectionCoach(admin.id, section.id, otherCoach.id, true)
+        expectRule(Rule.ACCESS_DENIED) {
+            repository.changeGroupCoach(coach.id, group.id, otherCoach.id)
+        }
+        repository.changeGroupCoach(admin.id, group.id, otherCoach.id)
+        repository.setSectionCoach(admin.id, section.id, coach.id, false)
+        val transferred =
+            repository
+                .observeSections(otherCoach.id)
+                .first()
+                .flatMap { it.groups }
+                .first { it.id == group.id }
+        assertEquals(group.trainings, transferred.trainings)
+        assertEquals(group.students, transferred.students)
+        assertTrue(repository.observeSections(coach.id).first().none { it.id == section.id })
+        expectRule(Rule.ACCESS_DENIED) { repository.addStudent(coach.id, group.id, "Нет доступа") }
+    }
+
+    @Test
+    fun migrationPreservesLegacyRecordsAndAssignments() = runBlocking {
+        database.close()
+        context.deleteDatabase(databaseName)
+        createLegacyDatabase(context, databaseName)
+        openDatabase()
+        repository.initialize()
+        val migratedAdmin = repository.authenticate("admin", "Admin123!", UserRole.ADMIN)
+        val sections = repository.observeSections(migratedAdmin.id).first()
+        assertEquals("Старая секция", sections.single().name)
+        assertEquals(2L, sections.single().coaches.single().id)
+        assertEquals("Старый ученик", sections.single().groups.single().students.single().name)
+        assertTrue(sections.single().groups.single().trainings.single().entries.single().present)
+        assertEquals(2L, repository.authenticate("coach_2", "Coach123!", UserRole.COACH).id)
+    }
+
     private fun openDatabase() {
-        database = Room.databaseBuilder(context, SportsDatabase::class.java, databaseName).build()
-        repository = RoomSportsRepository(database, database.sportsDao())
+        database =
+            Room.databaseBuilder(context, SportsDatabase::class.java, databaseName)
+                .addMigrations(MIGRATION_1_2)
+                .build()
+        repository = RoomSportsRepository(database, database.sportsDao(), PasswordHasher())
     }
 
     private suspend fun ownGroup(id: String? = null): SportsGroup =

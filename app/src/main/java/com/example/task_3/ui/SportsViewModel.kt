@@ -11,6 +11,7 @@ import com.example.task_3.domain.RuleViolation
 import com.example.task_3.domain.SportsRepository
 import com.example.task_3.domain.SportsSection
 import com.example.task_3.domain.SportsUser
+import com.example.task_3.domain.UserRole
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
 import javax.inject.Inject
@@ -102,8 +103,14 @@ constructor(
         mutableAction.update { it.copy(error = null) }
     }
 
-    fun selectUser(id: Long?) = perform {
-        preferences.selectUser(id)
+    fun login(login: String, password: String, role: UserRole) = perform {
+        val user = repository.authenticate(login, password, role)
+        preferences.selectUser(user.id)
+        savedStateHandle[QUERY_KEY] = ""
+    }
+
+    fun logout() = perform {
+        preferences.selectUser(null)
         savedStateHandle[QUERY_KEY] = ""
     }
 
@@ -113,10 +120,20 @@ constructor(
 
     fun deleteSection(id: String) = asUser { repository.deleteSection(it, id) }
 
-    fun addCoach(name: String) = asUser { repository.addCoach(it, name) }
+    fun addCoach(name: String, login: String, password: String) = asUser {
+        repository.addCoach(it, name, login, password)
+    }
 
-    fun addGroup(sectionId: String, name: String) = asUser {
-        repository.addGroup(it, sectionId, name)
+    fun setSectionCoach(sectionId: String, coachId: Long, assigned: Boolean) = asUser {
+        repository.setSectionCoach(it, sectionId, coachId, assigned)
+    }
+
+    fun changeGroupCoach(groupId: String, coachId: Long) = asUser {
+        repository.changeGroupCoach(it, groupId, coachId)
+    }
+
+    fun addGroup(sectionId: String, name: String, coachId: Long? = null) = asUser {
+        repository.addGroup(it, sectionId, name, coachId)
     }
 
     fun deleteGroup(id: String) = asUser { repository.deleteGroup(it, id) }
@@ -168,5 +185,11 @@ private fun Exception.messageResource(): Int =
         Rule.INVALID_DATE -> R.string.invalid_date
         Rule.EMPTY_ROSTER -> R.string.empty_roster
         Rule.STALE_DATA -> R.string.stale_data
+        Rule.INVALID_LOGIN -> R.string.invalid_login
+        Rule.INVALID_PASSWORD -> R.string.invalid_password
+        Rule.LOGIN_TAKEN -> R.string.login_taken
+        Rule.BAD_CREDENTIALS -> R.string.bad_credentials
+        Rule.COACH_NOT_ASSIGNED -> R.string.coach_not_assigned
+        Rule.ASSIGNMENT_IN_USE -> R.string.assignment_in_use
         null -> R.string.write_error
     }

@@ -24,17 +24,18 @@ import com.example.task_3.R
 import com.example.task_3.ui.SportsViewModel
 import com.example.task_3.ui.components.StateContent
 import com.example.task_3.ui.components.StateMessage
+import com.example.task_3.ui.components.actionErrorMessage
 import com.example.task_3.ui.group.GroupScreen
 import com.example.task_3.ui.section.SectionScreen
 import com.example.task_3.ui.sections.SectionsScreen
 import com.example.task_3.ui.users.CoachesScreen
-import com.example.task_3.ui.users.UserPicker
+import com.example.task_3.ui.users.LoginScreen
 
 @Composable
 fun SportsAnalyticsApp(viewModel: SportsViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val action by viewModel.action.collectAsStateWithLifecycle()
-    val errorMessage = action.error?.let { stringResource(it) }
+    val errorMessage = actionErrorMessage(action.error)
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(errorMessage, action.revision) {
         errorMessage?.let {
@@ -45,7 +46,7 @@ fun SportsAnalyticsApp(viewModel: SportsViewModel = hiltViewModel()) {
     Box(Modifier.fillMaxSize()) {
         StateContent(state.status, R.string.section_not_found, viewModel::reload) {
             val user = state.user
-            if (user == null) UserPicker(state.users, action, viewModel::selectUser)
+            if (user == null) LoginScreen(action, viewModel::login, viewModel::dismissError)
             else
                 key(user.id) {
                     val navController = rememberNavController()
@@ -64,17 +65,26 @@ fun SportsAnalyticsApp(viewModel: SportsViewModel = hiltViewModel()) {
                                 },
                                 viewModel::addSection,
                                 { navController.navigate(Routes.COACHES) },
-                                { viewModel.selectUser(null) },
+                                viewModel::logout,
                             )
                         }
                         composable(Routes.COACHES) {
                             if (user.isAdmin)
-                                CoachesScreen(state.users, action, onBack, viewModel::addCoach)
+                                CoachesScreen(
+                                    state.users,
+                                    state.sections,
+                                    action,
+                                    onBack,
+                                    viewModel::addCoach,
+                                    viewModel::setSectionCoach,
+                                )
                         }
                         composable(
                             Routes.SECTION,
                             arguments =
-                                listOf(navArgument(Routes.SECTION_ID) { type = NavType.StringType }),
+                                listOf(
+                                    navArgument(Routes.SECTION_ID) { type = NavType.StringType }
+                                ),
                         ) { entry ->
                             val section =
                                 state.sections.firstOrNull {
@@ -85,6 +95,7 @@ fun SportsAnalyticsApp(viewModel: SportsViewModel = hiltViewModel()) {
                                 SectionScreen(
                                     section,
                                     user,
+                                    state.users,
                                     action,
                                     {
                                         navController.navigate(Routes.group(section.id, it)) {
@@ -92,8 +103,11 @@ fun SportsAnalyticsApp(viewModel: SportsViewModel = hiltViewModel()) {
                                         }
                                     },
                                     onBack,
-                                    { viewModel.addGroup(section.id, it) },
+                                    { name, coachId ->
+                                        viewModel.addGroup(section.id, name, coachId)
+                                    },
                                     { viewModel.deleteSection(section.id) },
+                                    { viewModel.setSectionCoach(section.id, it, true) },
                                 )
                         }
                         composable(
@@ -117,7 +131,9 @@ fun SportsAnalyticsApp(viewModel: SportsViewModel = hiltViewModel()) {
                                 GroupScreen(
                                     group,
                                     section.name,
-                                    !user.isAdmin && group.coachId == user.id,
+                                    user.isAdmin || group.coachId == user.id,
+                                    user.isAdmin,
+                                    section.coaches,
                                     action,
                                     onBack,
                                     onHome,
@@ -128,6 +144,7 @@ fun SportsAnalyticsApp(viewModel: SportsViewModel = hiltViewModel()) {
                                         viewModel.saveAttendance(group.id, date, present)
                                     },
                                     viewModel::deleteTraining,
+                                    { viewModel.changeGroupCoach(group.id, it) },
                                 )
                         }
                     }

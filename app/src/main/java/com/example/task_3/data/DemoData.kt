@@ -2,6 +2,7 @@ package com.example.task_3.data
 
 import com.example.task_3.data.local.AttendanceEntity
 import com.example.task_3.data.local.GroupEntity
+import com.example.task_3.data.local.SectionCoachEntity
 import com.example.task_3.data.local.SectionEntity
 import com.example.task_3.data.local.SportsDao
 import com.example.task_3.data.local.StudentEntity
@@ -10,10 +11,21 @@ import com.example.task_3.data.local.UserEntity
 import com.example.task_3.domain.UserRole
 import java.time.LocalDate
 
-internal suspend fun seedDemoData(dao: SportsDao) {
-    dao.insertUser(UserEntity(name = "Администратор", role = UserRole.ADMIN))
-    val firstCoach = dao.insertUser(UserEntity(name = "Алексей Смирнов", role = UserRole.COACH))
-    val secondCoach = dao.insertUser(UserEntity(name = "Мария Петрова", role = UserRole.COACH))
+internal suspend fun seedDemoData(dao: SportsDao, hasher: PasswordHasher) {
+    fun demoUser(name: String, login: String, role: UserRole): UserEntity {
+        val digest =
+            hasher.create(if (role == UserRole.ADMIN) DEMO_ADMIN_PASSWORD else DEMO_COACH_PASSWORD)
+        return UserEntity(
+            name = name,
+            role = role,
+            login = login,
+            passwordHash = digest.hash,
+            passwordSalt = digest.salt,
+        )
+    }
+    dao.insertUser(demoUser("Администратор", "admin", UserRole.ADMIN))
+    val firstCoach = dao.insertUser(demoUser("Алексей Смирнов", "coach1", UserRole.COACH))
+    val secondCoach = dao.insertUser(demoUser("Мария Петрова", "coach2", UserRole.COACH))
     val today = LocalDate.now()
     val samples =
         listOf(
@@ -50,6 +62,7 @@ internal suspend fun seedDemoData(dao: SportsDao) {
                 System.currentTimeMillis() + index,
             )
         )
+        dao.insertSectionCoach(SectionCoachEntity(sectionId, sample.coachId))
         dao.insertGroup(GroupEntity(groupId, sectionId, sample.coachId, sample.group))
         val students =
             sample.students.map {
@@ -83,3 +96,6 @@ private data class DemoSection(
 
 private const val DEMO_ENROLLMENT_DAYS_AGO = 30L
 private val DEMO_TRAINING_DAYS_AGO = listOf(2L, 1L)
+
+internal const val DEMO_ADMIN_PASSWORD = "Admin123!"
+internal const val DEMO_COACH_PASSWORD = "Coach123!"

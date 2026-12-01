@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.example.task_3.R
 import com.example.task_3.domain.SportsGroup
+import com.example.task_3.domain.SportsUser
 import com.example.task_3.domain.calculateAttendance
 import com.example.task_3.ui.ActionState
 import com.example.task_3.ui.components.AppButton
@@ -32,6 +33,7 @@ import com.example.task_3.ui.components.DeleteConfirmation
 import com.example.task_3.ui.components.MetricTile
 import com.example.task_3.ui.components.NameEditor
 import com.example.task_3.ui.theme.AppDimens
+import com.example.task_3.ui.users.CoachSelectionDialog
 import java.time.LocalDate
 
 @Composable
@@ -39,6 +41,8 @@ fun GroupScreen(
     group: SportsGroup,
     sectionName: String,
     canEdit: Boolean,
+    canAssignCoach: Boolean,
+    coaches: List<SportsUser>,
     action: ActionState,
     onBack: () -> Unit,
     onHome: () -> Unit,
@@ -47,9 +51,11 @@ fun GroupScreen(
     onDeleteGroup: () -> Unit,
     onSaveAttendance: (LocalDate, Set<String>) -> Unit,
     onDeleteTraining: (String) -> Unit,
+    onChangeCoach: (Long) -> Unit,
 ) {
     var adding by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
+    var assigning by rememberSaveable { mutableStateOf(false) }
     var removingStudent by rememberSaveable { mutableStateOf<String?>(null) }
     var removingTraining by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedDay by rememberSaveable { mutableLongStateOf(LocalDate.now().toEpochDay()) }
@@ -61,6 +67,12 @@ fun GroupScreen(
             verticalArrangement = Arrangement.spacedBy(AppDimens.spaceNormal),
         ) {
             item { Text(stringResource(R.string.coach_format, group.coachName)) }
+            if (canAssignCoach)
+                item {
+                    OutlinedButton(onClick = { assigning = true }, enabled = !action.busy) {
+                        Text(stringResource(R.string.change_coach))
+                    }
+                }
             item {
                 AttendanceCard(
                     stringResource(R.string.group_attendance),
@@ -151,6 +163,14 @@ fun GroupScreen(
             item { AppButton(stringResource(R.string.home), onHome) }
         }
     }
+    if (assigning)
+        CoachSelectionDialog(
+            stringResource(R.string.change_coach),
+            coaches,
+            action,
+            { assigning = false },
+            { _, coachId -> onChangeCoach(coachId) },
+        )
     if (adding)
         NameEditor(
             stringResource(R.string.add_student),

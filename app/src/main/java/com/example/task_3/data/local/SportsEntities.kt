@@ -1,17 +1,43 @@
 package com.example.task_3.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.example.task_3.domain.UserRole
 
-@Entity(tableName = "users")
+@Entity(tableName = "users", indices = [Index(value = ["login"], unique = true)])
 data class UserEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
     val role: UserRole,
+    @ColumnInfo(defaultValue = "''") val login: String,
+    @ColumnInfo(defaultValue = "''") val passwordHash: String,
+    @ColumnInfo(defaultValue = "''") val passwordSalt: String,
 )
+
+@Entity(
+    tableName = "section_coaches",
+    primaryKeys = ["sectionId", "coachId"],
+    foreignKeys =
+        [
+            ForeignKey(
+                entity = SectionEntity::class,
+                parentColumns = ["id"],
+                childColumns = ["sectionId"],
+                onDelete = ForeignKey.CASCADE,
+            ),
+            ForeignKey(
+                entity = UserEntity::class,
+                parentColumns = ["id"],
+                childColumns = ["coachId"],
+                onDelete = ForeignKey.CASCADE,
+            ),
+        ],
+    indices = [Index("coachId")],
+)
+data class SectionCoachEntity(val sectionId: String, val coachId: Long)
 
 @Entity(tableName = "sections")
 data class SectionEntity(

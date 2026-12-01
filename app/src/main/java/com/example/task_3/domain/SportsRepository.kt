@@ -10,13 +10,19 @@ interface SportsRepository {
 
     fun observeSections(userId: Long): Flow<List<SportsSection>>
 
+    suspend fun authenticate(login: String, password: String, role: UserRole): SportsUser
+
     suspend fun addSection(actorId: Long, name: String, location: String)
 
     suspend fun deleteSection(actorId: Long, sectionId: String)
 
-    suspend fun addCoach(actorId: Long, name: String)
+    suspend fun addCoach(actorId: Long, name: String, login: String, password: String)
 
-    suspend fun addGroup(actorId: Long, sectionId: String, name: String)
+    suspend fun setSectionCoach(actorId: Long, sectionId: String, coachId: Long, assigned: Boolean)
+
+    suspend fun changeGroupCoach(actorId: Long, groupId: String, coachId: Long)
+
+    suspend fun addGroup(actorId: Long, sectionId: String, name: String, coachId: Long? = null)
 
     suspend fun deleteGroup(actorId: Long, groupId: String)
 

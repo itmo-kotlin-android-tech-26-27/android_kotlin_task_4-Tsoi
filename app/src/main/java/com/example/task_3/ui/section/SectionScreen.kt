@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -33,19 +34,23 @@ import com.example.task_3.ui.components.NameEditor
 import com.example.task_3.ui.components.SelectableCard
 import com.example.task_3.ui.components.attendanceText
 import com.example.task_3.ui.theme.AppDimens
+import com.example.task_3.ui.users.CoachSelectionDialog
 
 @Composable
 fun SectionScreen(
     section: SportsSection,
     user: SportsUser,
+    users: List<SportsUser>,
     action: ActionState,
     onGroupClick: (String) -> Unit,
     onBack: () -> Unit,
-    onAddGroup: (String) -> Unit,
+    onAddGroup: (String, Long?) -> Unit,
     onDeleteSection: () -> Unit,
+    onAssignCoach: (Long) -> Unit,
 ) {
     var adding by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
+    var assigning by rememberSaveable { mutableStateOf(false) }
     val stats = calculateAttendance(section.groups)
     Scaffold(topBar = { AppHeader(section.name, section.location, onBack = onBack) }) { padding ->
         LazyColumn(
@@ -80,8 +85,20 @@ fun SectionScreen(
                     style = MaterialTheme.typography.titleLarge,
                 )
             }
-            if (!user.isAdmin)
-                item { AppButton(stringResource(R.string.add_group), { adding = true }) }
+            if (user.isAdmin) {
+                item {
+                    Text(
+                        stringResource(R.string.section_coaches),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    section.coaches.forEach { Text(it.name) }
+                    if (section.coaches.isEmpty()) Text(stringResource(R.string.no_section_coaches))
+                    OutlinedButton(onClick = { assigning = true }, enabled = !action.busy) {
+                        Text(stringResource(R.string.assign_coach))
+                    }
+                }
+            }
+            item { AppButton(stringResource(R.string.add_group), { adding = true }) }
             items(section.groups, key = { it.id }) { group ->
                 SelectableCard({ onGroupClick(group.id) }, false) {
                     Column(
@@ -114,12 +131,31 @@ fun SectionScreen(
                 }
         }
     }
-    if (adding)
+    if (adding && user.isAdmin)
+        CoachSelectionDialog(
+            stringResource(R.string.add_group),
+            section.coaches,
+            action,
+            { adding = false },
+            { name, coachId -> onAddGroup(name, coachId) },
+            includeGroupName = true,
+        )
+    if (assigning)
+        CoachSelectionDialog(
+            stringResource(R.string.assign_coach),
+            users.filter { candidate ->
+                !candidate.isAdmin && section.coaches.none { it.id == candidate.id }
+            },
+            action,
+            { assigning = false },
+            { _, coachId -> onAssignCoach(coachId) },
+        )
+    if (adding && !user.isAdmin)
         NameEditor(
             stringResource(R.string.add_group),
             action,
             { adding = false },
-            { name, _ -> onAddGroup(name) },
+            { name, _ -> onAddGroup(name, null) },
         )
     if (deleting)
         DeleteConfirmation(
