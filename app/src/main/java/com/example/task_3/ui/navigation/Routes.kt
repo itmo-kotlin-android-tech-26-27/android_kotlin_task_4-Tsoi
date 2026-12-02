@@ -4,6 +4,7 @@ import android.net.Uri
 
 object Routes {
     const val SECTIONS = "sections"
+    const val COACHES = "coaches"
     const val SECTION_ID = "sectionId"
     const val GROUP_ID = "groupId"
     const val SECTION = "section/{sectionId}"

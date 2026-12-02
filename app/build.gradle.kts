@@ -5,11 +5,6 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-val demoDataSet = providers.gradleProperty("demoDataSet").getOrElse("full")
-require(demoDataSet in setOf("full", "empty_sections", "empty_groups")) {
-    "demoDataSet must be full, empty_sections or empty_groups"
-}
-
 android {
     namespace = "com.example.task_3"
     compileSdk {
@@ -22,11 +17,7 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"
-        buildConfigField(
-            "String",
-            "DEMO_DATA_SET",
-            "\"$demoDataSet\"",
-        )
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
@@ -47,6 +38,12 @@ android {
 }
 
 dependencies {
+    androidTestImplementation(libs.androidx.test.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    implementation(libs.androidx.datastore.preferences)
+    ksp(libs.androidx.room.compiler)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)

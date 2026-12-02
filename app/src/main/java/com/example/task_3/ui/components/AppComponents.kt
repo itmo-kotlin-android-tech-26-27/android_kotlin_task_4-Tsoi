@@ -2,8 +2,6 @@ package com.example.task_3.ui.components
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,7 +12,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -45,10 +45,12 @@ fun AppHeader(
     onBack: (() -> Unit)? = null,
 ) {
     Column(
-        modifier = Modifier.statusBarsPadding().padding(
-            horizontal = AppDimens.screenPadding,
-            vertical = AppDimens.spaceNormal,
-        ),
+        modifier =
+            Modifier.statusBarsPadding()
+                .padding(
+                    horizontal = AppDimens.screenPadding,
+                    vertical = AppDimens.spaceNormal,
+                ),
         verticalArrangement = Arrangement.spacedBy(AppDimens.spaceSmall),
     ) {
         if (showBrand) {
@@ -78,8 +80,9 @@ fun AppHeader(
             }
             Text(
                 title,
-                style = if (showBrand) MaterialTheme.typography.headlineMedium
-                else MaterialTheme.typography.titleLarge,
+                style =
+                    if (showBrand) MaterialTheme.typography.headlineMedium
+                    else MaterialTheme.typography.titleLarge,
             )
         }
         if (subtitle != null) {
@@ -115,10 +118,12 @@ fun SelectableCard(
         modifier = modifier.fillMaxWidth().semantics { selected = isSelected },
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(
-            AppDimens.borderWidth,
-            if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-        ),
+        border =
+            BorderStroke(
+                AppDimens.borderWidth,
+                if (isSelected) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.outlineVariant,
+            ),
     ) {
         content()
     }
@@ -156,9 +161,10 @@ fun MetricTile(value: Int, label: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun attendanceText(percent: Int?): String = percent?.let {
-    stringResource(R.string.percent_format, it)
-} ?: stringResource(R.string.no_attendance)
+fun attendanceText(percent: Int?): String =
+    percent?.let {
+        stringResource(R.string.percent_format, it)
+    } ?: stringResource(R.string.no_attendance)
 
 @Composable
 fun AttendanceCard(
@@ -173,10 +179,14 @@ fun AttendanceCard(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
         color = if (highlighted) colors.primary else colors.surface,
-        border = if (highlighted) null else BorderStroke(AppDimens.borderWidth, colors.outlineVariant),
+        border =
+            if (highlighted) null else BorderStroke(AppDimens.borderWidth, colors.outlineVariant),
     ) {
         Column(
-            modifier = Modifier.padding(if (highlighted) AppDimens.spaceNormal else AppDimens.screenPadding),
+            modifier =
+                Modifier.padding(
+                    if (highlighted) AppDimens.spaceNormal else AppDimens.screenPadding
+                ),
             verticalArrangement = Arrangement.spacedBy(AppDimens.spaceSmall),
         ) {
             Text(title, style = MaterialTheme.typography.bodyMedium, color = foreground)
@@ -186,24 +196,36 @@ fun AttendanceCard(
             ) {
                 Text(
                     attendanceText(stats.percent),
-                    style = if (highlighted) MaterialTheme.typography.displayMedium
-                    else MaterialTheme.typography.displayLarge,
+                    style =
+                        if (highlighted) MaterialTheme.typography.displayMedium
+                        else MaterialTheme.typography.displayLarge,
                     color = foreground,
                 )
                 if (highlighted) {
-                    Text(stringResource(R.string.four_weeks), style = MaterialTheme.typography.bodySmall, color = foreground)
+                    Text(
+                        stringResource(R.string.all_time),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = foreground,
+                    )
                 }
             }
             if (stats.percent != null) {
-                if (!highlighted) LinearProgressIndicator(
-                    progress = { stats.progress },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = AppDimens.progressHeight)
-                        .clearAndSetSemantics { },
-                    color = colors.primary,
-                    trackColor = colors.primaryContainer,
-                )
+                if (!highlighted)
+                    LinearProgressIndicator(
+                        progress = { stats.progress },
+                        modifier =
+                            Modifier.fillMaxWidth()
+                                .heightIn(min = AppDimens.progressHeight)
+                                .clearAndSetSemantics {},
+                        color = colors.primary,
+                        trackColor = colors.primaryContainer,
+                    )
                 Text(
-                    stringResource(R.string.visits_format, stats.attendedVisits, stats.possibleVisits),
+                    stringResource(
+                        R.string.visits_format,
+                        stats.attendedVisits,
+                        stats.possibleVisits,
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = foreground,
                 )
@@ -223,37 +245,40 @@ fun StateContent(
     content: @Composable () -> Unit,
 ) {
     when (status) {
-        ScreenStatus.LOADING -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(AppDimens.spaceNormal),
-            ) {
-                CircularProgressIndicator()
-                Text(stringResource(R.string.loading))
+        ScreenStatus.LOADING ->
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(AppDimens.spaceNormal),
+                ) {
+                    CircularProgressIndicator()
+                    Text(stringResource(R.string.loading))
+                }
             }
-        }
-        ScreenStatus.ERROR -> Box(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-            contentAlignment = Alignment.Center,
-        ) {
-            StateMessage(
-                title = stringResource(R.string.load_error_title),
-                message = stringResource(R.string.load_error_message),
-                buttonLabel = stringResource(R.string.retry),
-                onClick = onRetry,
-            )
-        }
-        ScreenStatus.NOT_FOUND -> Box(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-            contentAlignment = Alignment.Center,
-        ) {
-            StateMessage(
-                title = stringResource(notFoundTitle),
-                message = stringResource(R.string.not_found_message),
-                buttonLabel = stringResource(R.string.to_sections),
-                onClick = onHome ?: onRetry,
-            )
-        }
+        ScreenStatus.ERROR ->
+            Box(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                contentAlignment = Alignment.Center,
+            ) {
+                StateMessage(
+                    title = stringResource(R.string.load_error_title),
+                    message = stringResource(R.string.load_error_message),
+                    buttonLabel = stringResource(R.string.retry),
+                    onClick = onRetry,
+                )
+            }
+        ScreenStatus.NOT_FOUND ->
+            Box(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                contentAlignment = Alignment.Center,
+            ) {
+                StateMessage(
+                    title = stringResource(notFoundTitle),
+                    message = stringResource(R.string.not_found_message),
+                    buttonLabel = stringResource(R.string.to_sections),
+                    onClick = onHome ?: onRetry,
+                )
+            }
         ScreenStatus.READY -> content()
     }
 }
